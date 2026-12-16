@@ -154,6 +154,9 @@ void aurora_shutdown();
 const AuroraEvent* aurora_update();
 bool aurora_begin_frame();
 void aurora_end_frame();
+// The next presented frame's image (the display copy, at render size) as a PNG at `path`, with or without a window;
+// an "aurora::gfx::shot" log line says when it is written. Any thread.
+void aurora_request_shot(const char* path);
 
 // aurora_begin_frame/aurora_end_frame split for a GX producer running on its own thread. The
 // window halves stay on the thread that owns the window and ImGui; the GX halves run on the

@@ -12,6 +12,7 @@
 #include "gfx/depth_peek.hpp"
 #include "gfx/recording.hpp"
 #include "gfx/render_worker.hpp"
+#include "gfx/shot.hpp"
 #include "gx/command_processor.hpp"
 #include "gx/fifo.hpp"
 #include "gx/frame_interpolation.hpp"
@@ -682,6 +683,8 @@ void end_frame_gx(imgui::DrawData imguiDrawData) noexcept {
         Log.info("Skipping present; window not presentable");
       }
 
+      // A requested shot takes the native frame's image, the same with or without a window.
+      const bool shot = finalPresent && gfx::shot::encode(encoder, presentSource);
       if (finalPresent) {
         webgpu::gpu_prof::frame_end(encoder);
       }
@@ -690,6 +693,9 @@ void end_frame_gx(imgui::DrawData imguiDrawData) noexcept {
       {
         ZoneScopedN("Queue Submit");
         g_queue.Submit(1, &buffer);
+      }
+      if (shot) {
+        gfx::shot::submitted();
       }
 
       if (g_metalfxPendingOutput) {

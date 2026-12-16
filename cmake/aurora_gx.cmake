@@ -18,6 +18,7 @@ add_library(aurora_gx STATIC
         ${CMAKE_CURRENT_LIST_DIR}/../lib/gfx/recording.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../lib/gfx/render_worker.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../lib/gfx/resource_cache.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/../lib/gfx/shot.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../lib/gfx/dds_io.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../lib/gfx/tex_copy_conv.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../lib/gfx/tex_palette_conv.cpp

@@ -67,12 +67,15 @@ void write_png(const Copy& copy, const uint8_t* data) {
 }
 } // namespace
 
-bool encode(const wgpu::CommandEncoder& encoder, const webgpu::TextureWithSampler& source) noexcept {
+std::vector<std::string> take_requests() noexcept {
   std::vector<std::string> requests;
-  {
-    std::lock_guard lock{g_mutex};
-    requests.swap(g_requests);
-  }
+  std::lock_guard lock{g_mutex};
+  requests.swap(g_requests);
+  return requests;
+}
+
+bool encode(const wgpu::CommandEncoder& encoder, const webgpu::TextureWithSampler& source,
+            std::vector<std::string> requests) noexcept {
   if (requests.empty()) {
     return false;
   }

@@ -545,7 +545,9 @@ void end_frame_gx(imgui::DrawData imguiDrawData) noexcept {
   const bool black = video::is_black();
   const float brightness = video::brightness();
   const bool metalfxEnabled = g_metalfxRequested.load();
-  gfx::end_frame([black, brightness, metalfxEnabled, rmlBindGroup = std::move(rmlBindGroup), rmlOverlay, viewport, presentSource,
+  // Shots requested up to now are of this frame, whenever the render worker gets to its present.
+  auto shots = gfx::shot::take_requests();
+  gfx::end_frame([black, brightness, metalfxEnabled, shots = std::move(shots), rmlBindGroup = std::move(rmlBindGroup), rmlOverlay, viewport, presentSource,
                   displayCopy = std::move(displayCopy), schedule,
                   imguiDrawData = std::move(imguiDrawData)](
                      wgpu::CommandEncoder& encoder, std::vector<gfx::AfterSubmitCallback> afterSubmitCallbacks,
@@ -684,7 +686,7 @@ void end_frame_gx(imgui::DrawData imguiDrawData) noexcept {
       }
 
       // A requested shot takes the native frame's image, the same with or without a window.
-      const bool shot = finalPresent && gfx::shot::encode(encoder, presentSource);
+      const bool shot = finalPresent && gfx::shot::encode(encoder, presentSource, shots);
       if (finalPresent) {
         webgpu::gpu_prof::frame_end(encoder);
       }

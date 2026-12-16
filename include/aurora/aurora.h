@@ -154,8 +154,9 @@ void aurora_shutdown();
 const AuroraEvent* aurora_update();
 bool aurora_begin_frame();
 void aurora_end_frame();
-// The next presented frame's image (the display copy, at render size) as a PNG at `path`, with or without a window;
-// an "aurora::gfx::shot" log line says when it is written. Any thread.
+// The game's image of the frame being made (its display copy at render size, or the EFB when it made none) as a PNG
+// at `path`, with or without a window: before brightness, black, RmlUi and ImGui. An "aurora::gfx::shot" log line
+// says when it is written. Any thread.
 void aurora_request_shot(const char* path);
 
 // aurora_begin_frame/aurora_end_frame split for a GX producer running on its own thread. The

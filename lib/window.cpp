@@ -975,7 +975,14 @@ void set_force_aspect_16_9(bool force) {
 }
 
 void set_forced_aspect(float aspect) {
-  if (!(aspect > 0.f) || g_forcedAspect.exchange(aspect, std::memory_order_acq_rel) == aspect) {
+  if (!std::isfinite(aspect) || aspect <= 0.f) {
+    return;
+  }
+  // The framebuffer's own clamp (scale_frame_buffer_to_aspect) and a ceiling that keeps the sizes below in int range,
+  // so the framebuffer and the presentation always agree on the aspect.
+  aspect = std::min(render_size_limits::clamp_dynamic_aspect(aspect),
+                    static_cast<float>(render_size_limits::kMaxFramebufferDimension));
+  if (g_forcedAspect.exchange(aspect, std::memory_order_acq_rel) == aspect) {
     return;
   }
   if (g_forceAspect169.load(std::memory_order_acquire)) {

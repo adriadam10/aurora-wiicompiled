@@ -171,7 +171,8 @@ void AuroraSetViewportPolicy(AuroraViewportPolicy policy);
 
 /**
  * The aspect AURORA_VIEWPORT_16_9 keeps, letterboxed or pillarboxed to the surface: 16:9 by default, wider for an
- * ultrawide game (21:9, 32:9). Width over height; zero or less is ignored.
+ * ultrawide game (21:9, 32:9). Width over height; zero, less or not finite is ignored, and it is clamped to the
+ * framebuffer's limits.
  */
 void AuroraSetForcedAspect(float aspect);
 

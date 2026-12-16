@@ -1970,6 +1970,70 @@ TEST_F(GXFifoTest, TexImage0BpWrite_ClearsExtendedTextureMetadata) {
   EXPECT_EQ(slot.format(), GX_TF_RGBA8);
 }
 
+namespace {
+alignas(32) u8 s_fakeGuestRam[0x100];
+const void* FakeResolver(u32 physAddr) {
+  return physAddr >= 0x1000 && physAddr < 0x1000 + sizeof(s_fakeGuestRam) ? s_fakeGuestRam + (physAddr - 0x1000)
+                                                                           : nullptr;
+}
+std::vector<u8> bp_write(u32 value) {
+  return {0x61, static_cast<u8>(value >> 24), static_cast<u8>(value >> 16), static_cast<u8>(value >> 8),
+          static_cast<u8>(value)};
+}
+} // namespace
+
+TEST_F(GXFifoTest, TexImage3BpWrite_ResolvesPhysicalAddressAndDropsTexObj) {
+  AuroraSetPhysicalResolver(&FakeResolver);
+  auto& slot = gxState().loadedTextures[GX_TEXMAP1];
+  const u8 stale = 0;
+  slot.data = &stale;
+  slot.texObjId = 7;
+  slot.texDataVersion = 3;
+  slot.flags = 0;
+  decode_fifo(bp_write((0x85u << 24) | (16u << 8))); // Mode1 of map 1: max LOD 1
+  slot.flags = 0;                                    // as a GXLoadTexObj without mipmaps left it
+  gxState().dirty = 0;
+
+  decode_fifo(bp_write((0x95u << 24) | (0x1040u >> 5))); // Image3 of map 1
+
+  EXPECT_EQ(slot.data, s_fakeGuestRam + 0x40);
+  EXPECT_EQ(slot.texObjId, 0u);
+  EXPECT_EQ(slot.texDataVersion, 0u);
+  EXPECT_EQ(slot.has_mips(), GX_TRUE);
+  EXPECT_NE(gxState().dirty & aurora::gx::DirtyTextures, 0);
+}
+
+TEST_F(GXFifoTest, TexImage3BpWrite_WithoutAddressKeepsTexObjPointer) {
+  AuroraSetPhysicalResolver(&FakeResolver);
+  auto& slot = gxState().loadedTextures[GX_TEXMAP0];
+  const u8 loaded = 0;
+  slot.data = &loaded;
+  slot.texObjId = 5;
+
+  decode_fifo(bp_write(0x94u << 24)); // GXLoadTexObj's Image3: no address, the pointer follows
+
+  EXPECT_EQ(slot.data, &loaded);
+  EXPECT_EQ(slot.texObjId, 5u);
+}
+
+TEST_F(GXFifoTest, TexImage3BpWrite_AfterGXLoadTexObjResolvesAgain) {
+  AuroraSetPhysicalResolver(&FakeResolver);
+  auto& slot = gxState().loadedTextures[GX_TEXMAP0];
+  const auto image3 = bp_write((0x94u << 24) | (0x1000u >> 5));
+  decode_fifo(image3);
+  const u8 loaded = 0;
+  decode_fifo(bp_write(0x94u << 24)); // a GXLoadTexObj in between: its Image3, then its pointer
+  slot.data = &loaded;
+  slot.texObjId = 5;
+  gxState().dirty = 0;
+
+  decode_fifo(image3);
+
+  EXPECT_EQ(slot.data, s_fakeGuestRam);
+  EXPECT_EQ(slot.texObjId, 0u);
+  EXPECT_NE(gxState().dirty & aurora::gx::DirtyTextures, 0);
+}
+
 TEST_F(GXFifoTest, TexObjUninitializedDimensions_AreZero) {
   const GXTexObj_ obj{};
 

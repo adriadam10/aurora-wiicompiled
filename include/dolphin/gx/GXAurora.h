@@ -191,6 +191,17 @@ void AuroraSetGxProducerThread(void);
 void GXApplyBPReg(u8 reg, u32 value);
 
 /**
+ * Maps a guest physical address to a host pointer, or returns NULL when it is not guest memory.
+ */
+typedef const void* (*AuroraPhysicalResolver)(u32 physAddr);
+
+/**
+ * Sets how raw BP writes that carry a physical address (TX_SETIMAGE3, as GD display lists write it) reach
+ * texture data. Without a resolver those writes keep the pointer of the last GXLoadTexObj.
+ */
+void AuroraSetPhysicalResolver(AuroraPhysicalResolver resolver);
+
+/**
  * Flush pending GX state and wait for FIFO processing without signaling a draw-done callback.
  */
 void AuroraGXSync(void);

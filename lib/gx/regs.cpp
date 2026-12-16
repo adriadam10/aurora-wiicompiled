@@ -3,6 +3,9 @@
 #include "gx_fmt.hpp"
 #include "texture.hpp"
 
+#include <dolphin/gx/GXAurora.h>
+
+#include <atomic>
 #include <bit>
 #include <cmath>
 
@@ -496,6 +499,18 @@ void bp_ksel(u8 reg, u32 value) noexcept {
   }
 }
 
+std::atomic<AuroraPhysicalResolver> s_physicalResolver{nullptr};
+
+// A texture described by raw BP writes has no GXTexObj, so the object cache must not hand back
+// the texture of the GXLoadTexObj that used this slot before.
+void forget_tex_obj(GXTexObj_& slot) noexcept {
+  slot.mWidth = 0;
+  slot.mHeight = 0;
+  slot.mFormat = gfx::InvalidTextureFormat;
+  slot.texObjId = 0;
+  slot.texDataVersion = 0;
+}
+
 // Texture registers (0x80 for maps 0-3, 0xA0 for maps 4-7)
 void bp_tex(u8 reg, u32 value) noexcept {
   const u32 idx = reg - 0x80;
@@ -516,13 +531,26 @@ void bp_tex(u8 reg, u32 value) noexcept {
     break;
   case 2: // Image0
     slot.image0 = value;
-    slot.mWidth = 0;
-    slot.mHeight = 0;
-    slot.mFormat = gfx::InvalidTextureFormat;
+    forget_tex_obj(slot);
     break;
-  case 5: // Image3
+  case 5: { // Image3: physical address >> 5
     slot.image3 = value;
+    const u32 physAddr = reg_get(value, 24, 0) << 5;
+    const auto resolver = s_physicalResolver.load(std::memory_order_relaxed);
+    // GXLoadTexObj writes Image3 without an address and sends the pointer right after. That write
+    // also changes the register's value, so a display list's next Image3 is never dropped as a
+    // duplicate of its previous one.
+    if (physAddr != 0 && resolver != nullptr) {
+      if (const void* data = resolver(physAddr)) {
+        slot.data = data;
+        forget_tex_obj(slot);
+        // As GX_AURORA_LOAD_TEX_POINTER: a repeated Mode1 is dropped as a duplicate, so the mip flag
+        // left by GXLoadTexObj is derived again from the register.
+        slot.flags = reg_get(slot.mode1, 8, 8) != 0 ? 1 : 0;
+      }
+    }
     break;
+  }
   case 6:
 	slot.tlut = static_cast<GXTlut>(reg_get(value, 10, 0));
 	break;
@@ -1248,3 +1276,7 @@ void handle_xf(u16 addr, std::span<const u8> data) noexcept {
 }
 
 } // namespace aurora::gx::fifo
+
+void AuroraSetPhysicalResolver(AuroraPhysicalResolver resolver) {
+  aurora::gx::fifo::s_physicalResolver.store(resolver, std::memory_order_relaxed);
+}

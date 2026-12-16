@@ -22,6 +22,7 @@ protected:
     GXInit(nullptr, 0);
     aurora::gx::fifo::clear_buffer();
     aurora::gx::g_gxState = aurora::gx::GXState{};
+    AuroraSetPhysicalResolver(nullptr);
     aurora::gfx::depth_peek::testing::reset();
     aurora::gfx::readback::initialize();
   }

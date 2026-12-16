@@ -61,6 +61,8 @@ SDL_Renderer* g_renderer;
 float g_frameBufferScale = 0.f;
 std::atomic_bool g_frameBufferAspectFit = true;
 std::atomic_bool g_forceAspect169{false};
+// The aspect AURORA_VIEWPORT_16_9 keeps (AuroraSetForcedAspect): 16:9 unless a wider one is asked for.
+std::atomic<float> g_forcedAspect{16.f / 9.f};
 std::atomic_bool g_presentSurfaceFill = false;
 int g_presentAspectWidth = 0;
 int g_presentAspectHeight = 0;
@@ -738,14 +740,13 @@ AuroraWindowSize get_window_size() {
     if (g_frameBufferScale > 0.f && baseW > 0 && baseH > 0) {
       const auto [scaledW, scaledH] =
           scale_frame_buffer_to_aspect(static_cast<int>(baseW), static_cast<int>(baseH),
-                                       g_frameBufferScale, 16.f / 9.f);
+                                       g_frameBufferScale, g_forcedAspect.load(std::memory_order_acquire));
       fb_w = scaledW;
       fb_h = scaledH;
     } else {
-      fb_w = std::min(native_fb_w,
-                      std::max(1, static_cast<int>(std::lround(native_fb_h * (16.f / 9.f)))));
-      fb_h = std::min(native_fb_h,
-                      std::max(1, static_cast<int>(std::lround(native_fb_w * (9.f / 16.f)))));
+      const float forced = g_forcedAspect.load(std::memory_order_acquire);
+      fb_w = std::min(native_fb_w, std::max(1, static_cast<int>(std::lround(native_fb_h * forced))));
+      fb_h = std::min(native_fb_h, std::max(1, static_cast<int>(std::lround(native_fb_w / forced))));
     }
   } else if (g_frameBufferAspectFit.load(std::memory_order_acquire) && baseW > 0 && baseH > 0) {
     float renderScale = g_frameBufferScale > 0.f ? g_frameBufferScale : 1.f;
@@ -973,6 +974,15 @@ void set_force_aspect_16_9(bool force) {
   request_frame_buffer_resize();
 }
 
+void set_forced_aspect(float aspect) {
+  if (!(aspect > 0.f) || g_forcedAspect.exchange(aspect, std::memory_order_acq_rel) == aspect) {
+    return;
+  }
+  if (g_forceAspect169.load(std::memory_order_acquire)) {
+    request_frame_buffer_resize();
+  }
+}
+
 void set_present_surface_fill(bool fill) {
   g_presentSurfaceFill.store(fill, std::memory_order_release);
 }
@@ -996,7 +1006,7 @@ void unlock_present_aspect_ratio() {
 
 bool get_present_aspect_ratio(float& aspect) noexcept {
   if (g_forceAspect169.load(std::memory_order_acquire)) {
-    aspect = 16.f / 9.f;
+    aspect = g_forcedAspect.load(std::memory_order_acquire);
     return true;
   }
   if (g_presentSurfaceFill.load(std::memory_order_acquire) && g_window != nullptr) {

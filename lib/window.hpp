@@ -61,6 +61,7 @@ void apply_pending_surface_changes() noexcept;
 void set_frame_buffer_scale(float scale);
 void set_frame_buffer_aspect_fit(bool fit);
 void set_force_aspect_16_9(bool force);
+void set_forced_aspect(float aspect);
 void set_present_surface_fill(bool fill);
 void lock_present_aspect_ratio(int width, int height);
 void unlock_present_aspect_ratio();

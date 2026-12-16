@@ -170,6 +170,12 @@ typedef enum _AuroraViewportPolicy {
 void AuroraSetViewportPolicy(AuroraViewportPolicy policy);
 
 /**
+ * The aspect AURORA_VIEWPORT_16_9 keeps, letterboxed or pillarboxed to the surface: 16:9 by default, wider for an
+ * ultrawide game (21:9, 32:9). Width over height; zero or less is ignored.
+ */
+void AuroraSetForcedAspect(float aspect);
+
+/**
  * Retrieves the current content framebuffer size.
  */
 void AuroraGetRenderSize(u32* width, u32* height);
